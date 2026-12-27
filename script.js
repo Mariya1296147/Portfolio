@@ -135,34 +135,124 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // 7. Contact Form Validation & Direct Mailto Launcher
+ 
+
+  // 7. Contact Form Validation & AJAX Email Submission
   const contactForm = document.getElementById('contactForm');
-  const formFeedback = document.getElementById('formFeedback');
 
   if (contactForm) {
-    contactForm.addEventListener('submit', (event) => {
-      event.preventDefault();
 
-      if (!contactForm.checkValidity()) {
-        event.stopPropagation();
+    const submitButton = contactForm.querySelector(
+      'button[type="submit"]'
+    );
+
+    if (submitButton) {
+
+      contactForm.addEventListener('submit', async (event) => {
+
+        // Prevent page reload and email client opening
+        event.preventDefault();
+
+        // Validate form
         contactForm.classList.add('was-validated');
-        return;
-      }
 
-      const name = document.getElementById('senderName').value.trim();
-      const email = document.getElementById('senderEmail').value.trim();
-      const subject = document.getElementById('messageSubject').value.trim();
-      const message = document.getElementById('messageBody').value.trim();
+        if (!contactForm.checkValidity()) {
+          return;
+        }
 
-      const mailtoBody = `Name: ${name}\nEmail: ${email}\n\n${message}`;
-      const mailtoLink = `mailto:mariyaahsan75@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailtoBody)}`;
+        // Save original button text
+        const originalButtonHTML = submitButton.innerHTML;
 
-      formFeedback.innerHTML =
-        '<span class="text-success-bright"><i class="bi bi-check-circle me-1"></i>Opening your email client to send your message to <strong>mariyaahsan75@gmail.com</strong>...</span>';
+        // Prevent multiple submissions
+        submitButton.disabled = true;
+        submitButton.innerHTML =
+          '<i class="bi bi-hourglass-split me-2"></i>Sending...';
 
-      window.location.href = mailtoLink;
-      contactForm.reset();
-      contactForm.classList.remove('was-validated');
-    });
+        try {
+
+          // Collect all form data
+          const formData = Object.fromEntries(
+            new FormData(contactForm).entries()
+          );
+
+          // Submit message using FormSubmit AJAX API
+          const response = await fetch(
+            'https://formsubmit.co/ajax/mariyaahsan75@gmail.com',
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+              },
+              body: JSON.stringify(formData)
+            }
+          );
+
+          // Read server response
+          const rawResponse = await response.text();
+
+          let result;
+
+          try {
+            result = JSON.parse(rawResponse);
+          } catch {
+            throw new Error(
+              'Invalid server response: ' + rawResponse
+            );
+          }
+
+          // Debug information
+          console.log('HTTP Status:', response.status);
+          console.log('FormSubmit Response:', result);
+
+          // Verify successful submission
+          const isSuccess =
+            result.success === true ||
+            String(result.success).toLowerCase() === 'true';
+
+          if (!response.ok || !isSuccess) {
+            throw new Error(
+              result.message || 'Message submission failed.'
+            );
+          }
+
+          // Success: Reset form
+          contactForm.reset();
+          contactForm.classList.remove('was-validated');
+
+          // Show success inside button only
+          submitButton.innerHTML =
+            '<i class="bi bi-check-circle-fill me-2"></i>Message Sent Successfully!';
+
+          // Restore button after 3 seconds
+          setTimeout(() => {
+            submitButton.innerHTML = originalButtonHTML;
+            submitButton.disabled = false;
+          }, 3000);
+
+          console.log('Message submitted successfully.');
+
+        } catch (error) {
+
+          // Show actual error
+          console.error('Contact Form Error:', error);
+
+          alert(
+            'Message could not be sent: ' + error.message
+          );
+
+          // Restore button
+          submitButton.innerHTML = originalButtonHTML;
+          submitButton.disabled = false;
+
+        }
+
+      });
+
+    }
+
   }
-});
+
+  }
+
+  );
